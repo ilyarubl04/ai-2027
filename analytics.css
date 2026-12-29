@@ -1,0 +1,17 @@
+/* Analytics preference, in the normal reading flow. */
+#measurement{font:400 15px/1.45 var(--sans);padding:18px 0;border-bottom:1px solid var(--line);display:flex;gap:12px 32px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--ink)}
+#measurement .measure-info{flex:1 1 370px;min-width:0;max-width:68ch}
+#measurement p{margin:0}
+#measurement details{margin:0;color:var(--muted);font-size:14px}
+#measurement summary{padding:0;border:0;cursor:pointer;min-height:36px;line-height:36px;text-decoration:underline;text-underline-offset:3px;width:fit-content}
+#measurement details p{font:inherit;margin:0 0 10px}
+#measurement details a{color:var(--red);text-decoration:underline}
+#measurement .measure-buttons{display:flex;gap:10px;flex-wrap:wrap}
+#measurement button{color:var(--ink);border:1px solid #99938a;border-radius:4px;padding:8px 15px;min-height:44px;font-size:15px}
+#measurement button:is(:hover,:focus-visible){color:var(--red);border-color:var(--red)}
+#measurement button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+#measure-settings{font:400 14px/1.4 var(--sans);min-height:44px;text-decoration:underline;text-underline-offset:3px;color:var(--muted)}
+#measurement:focus-visible{outline-offset:4px}
+#measure-bottom:empty{display:none}
+@media(max-width:520px){#measurement{gap:5px;padding:16px 0 20px}#measurement .measure-buttons{width:100%;gap:8px}#measurement button{flex:1 1 100px;padding:7px}}
+@media print{#measurement,#measure-settings{display:none!important}}
