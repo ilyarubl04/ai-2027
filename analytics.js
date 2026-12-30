@@ -34,7 +34,61 @@
     once.add(key);
     gtag('event', name, {send_to:id, ...fields, ...(qa ? {debug_mode:true} : {})});
   }
+  // Per opening, in memory only. Report thresholds, never raw times or text.
+  let resetReading = () => {};
+  function observeReading() {
+    const chapters = Array.from(document.querySelectorAll('article .chapter'))
+      .filter(c => /^ch(?:[0-9]|10)$/.test(c.id));
+    const last = byId('ch10')?.querySelector(':scope > p:last-of-type');
+    const qualified = new Set(), videos = Array.from(document.querySelectorAll('video'));
+    let current = '', since = 0, prev = 0, atEnd = 0;
+    function clear() { current = ''; since = prev = atEnd = 0; }
+    resetReading = () => { clear(); qualified.clear(); };
+    window.addEventListener('blur', clear);
+    window.addEventListener('pagehide', clear);
+    document.addEventListener('visibilitychange', clear);
+    document.addEventListener('click', e => {
+      if (!enabled) return;
+      if (e.target.closest('[data-popup]')) clear();
+      const link = e.target.closest('#index a[data-nav]');
+      if (!link) return;
+      clear();
+      const chapter = chapters.find(c => '#' + c.id === link.getAttribute('href'));
+      if (chapter) send('essay_toc_click', {chapter_id:chapter.id}, 'toc_' + chapter.id);
+    }, true);
+    setInterval(() => {
+      if (!enabled || document.hidden || !document.hasFocus() || byId('reader').open ||
+          videos.some(v => v.controls && !v.paused && !v.ended)) return clear();
+      const t = performance.now(), h = innerHeight;
+      const section = chapters.find(c => {
+        const r = c.getBoundingClientRect();
+        const visible = Math.min(h, r.bottom) - Math.max(0, r.top);
+        return r.height > 0 && r.top <= h/2 && r.bottom > h/2 &&
+          visible >= 0.5 * Math.min(h, r.height);
+      });
+      if (!section) return clear();
+      const id = section.id;
+      if (current !== id || t - prev > 1000) {
+        current = id;
+        since = t;
+        atEnd = 0;
+      }
+      prev = t;
+      const dwell = t - since;
+      if (dwell >= 2000) send('essay_chapter_view', {chapter_id:id}, 'view_' + id);
+      if (dwell >= 15000 && !qualified.has(id)) {
+        qualified.add(id);
+        send('essay_chapter_engaged', {chapter_id:id}, 'engaged_' + id);
+      }
+      const bottom = id === 'ch10' && last ? last.getBoundingClientRect().bottom : Infinity;
+      if (bottom < 0.5*h || bottom > 0.95*h) { atEnd = 0; return; }
+      if (!atEnd) atEnd = t;
+      if (t - atEnd >= 2000 && Array.from({length:10}, (_, i) => 'ch' + (i+1))
+        .every(code => qualified.has(code))) send('essay_complete');
+    }, 500);
+  }
   function observe() {
+    observeReading();
     let frame = 0;
     const depth = () => {
       frame = 0;
@@ -99,6 +153,7 @@
     document.head.append(tag);
   }
   function stop() {
+    resetReading();
     enabled = false;
     window[disable] = true;
     if (attached) gtag('consent','update',{...opts,analytics_storage:'denied'});
@@ -116,16 +171,16 @@
     const wasOpen = !box.hidden && box.contains(document.activeElement);
     box.hidden = true;
     settings.hidden = false;
-    settings.textContent = 'Аналитика' + (choice === 'yes' ? ' включена' : ' выключена');
+    settings.textContent = 'Аналитика' + (choice === 'yes-v2' ? ' включена' : ' выключена');
     settings.setAttribute('aria-expanded','false');
     if (wasOpen && box.parentElement.id === 'measure-bottom') settings.focus({preventScroll:true});
-    if (choice === 'yes') start(); else stop();
+    if (choice === 'yes-v2') start(); else stop();
   }
   function decide(value) {
     try { localStorage.setItem(pref,value); } catch {}
     apply(value);
   }
-  yes.onclick = () => decide('yes');
+  yes.onclick = () => decide('yes-v2');
   no.onclick = () => decide('no');
   settings.onclick = () => {
     if (!box.hidden && box.parentElement.id === 'measure-bottom') {
@@ -135,17 +190,17 @@
     }
     byId('measure-bottom').append(box);
     no.setAttribute('aria-pressed',choice === 'no');
-    yes.setAttribute('aria-pressed',choice === 'yes');
+    yes.setAttribute('aria-pressed',choice === 'yes-v2');
     box.hidden = false;
     settings.setAttribute('aria-expanded','true');
     box.focus({preventScroll:true});
     box.scrollIntoView({block:'center',behavior:'instant'});
   };
   window.addEventListener('storage', e => {
-    if (e.key === pref || e.key === null) apply(e.newValue === 'yes' ? 'yes' : 'no');
+    if (e.key === pref || e.key === null) apply(e.newValue === 'yes-v2' ? 'yes-v2' : 'no');
   });
   // Opening the page never loads Google until a reader has opted in.
   settings.hidden = false;
-  if (choice === 'yes' || choice === 'no') apply(choice);
+  if (choice === 'yes-v2' || choice === 'no') apply(choice);
   else {window[disable] = true;box.hidden = false;}
 })();
